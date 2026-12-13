@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   build-windows:
-    name: Build Windows (x64, MSVC)
+    name: Build Windows Portable EXE (x64, MSVC)
     runs-on: windows-2022
 
     env:
@@ -65,7 +65,7 @@ jobs:
             -DVCPKG_HOST_TRIPLET=x64-windows \
             -DVCPKG_TARGET_TRIPLET=x64-windows \
             -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" \
-            -DCMAKE_INSTALL_PREFIX="$PWD/dist-windows" \
+            -DCMAKE_INSTALL_PREFIX="$PWD/dist-windows-portable" \
             -DENABLE_LTO=ON \
             -DBUILD_TESTING=OFF \
             -DLauncher_ENABLE_JAVA_DOWNLOADER=ON \
@@ -77,26 +77,27 @@ jobs:
         shell: bash
         run: cmake --build build-windows --config "$BUILD_TYPE" --parallel
 
-      - name: Install
+      - name: Install portable files
         shell: bash
         run: |
           cmake --install build-windows --config "$BUILD_TYPE"
-          cp -r dist-windows dist-windows-portable
-          cmake --install build-windows --config "$BUILD_TYPE" --prefix dist-windows-portable --component portable
+          cmake --install build-windows --config "$BUILD_TYPE" --component portable
 
-      - name: Package ZIP archives
+      - name: Pack single-file portable EXE
         shell: pwsh
         run: |
-          Compress-Archive -Path dist-windows\* -DestinationPath PTLand-Launcher-Windows-x64.zip -Force
-          Compress-Archive -Path dist-windows-portable\* -DestinationPath PTLand-Launcher-Windows-x64-Portable.zip -Force
+          makensis `
+            -DOUT_FILE="$PWD\PTLand-Launcher-Portable.exe" `
+            -DICON_FILE="$PWD\launcher-src\program_info\prismlauncher.ico" `
+            -DDIST_DIR="$PWD\dist-windows-portable" `
+            -DBUILD_ID="${{ github.sha }}" `
+            scripts\windows-portable-sfx.nsi
 
-      - name: Upload Windows artifacts
+      - name: Upload portable EXE artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PTLand-Launcher-Windows-x64
-          path: |
-            PTLand-Launcher-Windows-x64.zip
-            PTLand-Launcher-Windows-x64-Portable.zip
+          name: PTLand-Launcher-Portable
+          path: PTLand-Launcher-Portable.exe
           if-no-files-found: error
 
       - name: Publish GitHub Release
@@ -105,6 +106,4 @@ jobs:
           tag_name: ${{ inputs.release_tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || 'latest' }}
           name: ${{ (inputs.release_tag && format('PTLand Launcher {0}', inputs.release_tag)) || (startsWith(github.ref, 'refs/tags/') && format('PTLand Launcher {0}', github.ref_name)) || 'PTLand Launcher (Latest)' }}
           make_latest: true
-          files: |
-            PTLand-Launcher-Windows-x64.zip
-            PTLand-Launcher-Windows-x64-Portable.zip
+          files: PTLand-Launcher-Portable.exe

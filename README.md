@@ -32,4 +32,4 @@
 
 Сборка настроена в `.github/workflows/build-windows.yml` (Windows x64, MSVC + Qt6 + vcpkg) и запускается автоматически при пуше в `main`/`master` или вручную во вкладке Actions (`workflow_dispatch`).
 
-Адрес манифеста задаётся через переменную репозитория `PTLAND_MANIFEST_URL` (Settings → Secrets and variables → Actions → Variables) либо вводится при ручном запуске. Готовые архивы (`PTLand-Launcher-Windows-x64.zip` и `PTLand-Launcher-Windows-x64-Portable.zip`) публикуются в GitHub Releases (в тег `latest` при пуше в ветку или в тег вида `v*`).
+Адрес манифеста задаётся через переменную репозитория `PTLAND_MANIFEST_URL` (Settings → Secrets and variables → Actions → Variables) либо вводится при ручном запуске. На выходе собирается один файл `PTLand-Launcher-Portable.exe` и публикуется в GitHub Releases (в тег `latest` при пуше в ветку или в тег вида `v*`).
