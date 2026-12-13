@@ -3,18 +3,21 @@ name: Build PTLand Launcher (Windows)
 on:
   push:
     branches: [main, master]
-    paths:
-      - "launcher-src/**"
-      - ".github/workflows/build-windows.yml"
+    tags:
+      - "v*"
   workflow_dispatch:
     inputs:
       manifest_url:
         description: "Default PTLand manifest.json URL"
         required: false
         type: string
+      release_tag:
+        description: "Release tag (defaults to 'latest')"
+        required: false
+        type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-windows:
@@ -81,16 +84,27 @@ jobs:
           cp -r dist-windows dist-windows-portable
           cmake --install build-windows --config "$BUILD_TYPE" --prefix dist-windows-portable --component portable
 
-      - name: Upload Windows artifact
+      - name: Package ZIP archives
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist-windows\* -DestinationPath PTLand-Launcher-Windows-x64.zip -Force
+          Compress-Archive -Path dist-windows-portable\* -DestinationPath PTLand-Launcher-Windows-x64-Portable.zip -Force
+
+      - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
           name: PTLand-Launcher-Windows-x64
-          path: dist-windows/**
+          path: |
+            PTLand-Launcher-Windows-x64.zip
+            PTLand-Launcher-Windows-x64-Portable.zip
           if-no-files-found: error
 
-      - name: Upload Windows portable artifact
-        uses: actions/upload-artifact@v4
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: PTLand-Launcher-Windows-x64-Portable
-          path: dist-windows-portable/**
-          if-no-files-found: error
+          tag_name: ${{ inputs.release_tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || 'latest' }}
+          name: ${{ (inputs.release_tag && format('PTLand Launcher {0}', inputs.release_tag)) || (startsWith(github.ref, 'refs/tags/') && format('PTLand Launcher {0}', github.ref_name)) || 'PTLand Launcher (Latest)' }}
+          make_latest: true
+          files: |
+            PTLand-Launcher-Windows-x64.zip
+            PTLand-Launcher-Windows-x64-Portable.zip
