@@ -1,0 +1,67 @@
+name: Build PTLand Launcher (Windows)
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      manifest_url:
+        description: "Default PTLand manifest.json URL"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build Windows (MSVC)
+    runs-on: windows-2022
+
+    env:
+      ARTIFACT_NAME: PTLand-Windows-MSVC-Qt6
+      BUILD_PLATFORM: ptland
+      BUILD_TYPE: Release
+      CMAKE_PRESET: ci
+      MANIFEST_URL: ${{ inputs.manifest_url || vars.PTLAND_MANIFEST_URL || 'http://localhost:8080/modpack/manifest.json' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          submodules: true
+
+      - name: Setup dependencies
+        id: setup-dependencies
+        uses: ./.github/actions/setup-dependencies
+        with:
+          build-type: ${{ env.BUILD_TYPE }}
+          artifact-name: Windows-MSVC
+          vcvars-arch: amd64
+          qt-version: 6.11.2
+
+      - name: Configure project
+        shell: bash
+        run: |
+          cmake --preset "$CMAKE_PRESET" \
+            -D VCPKG_HOST_TRIPLET="$VCPKG_TRIPLET" \
+            -D VCPKG_TARGET_TRIPLET="$VCPKG_TRIPLET" \
+            -D Launcher_PTLandManifestUrl="$MANIFEST_URL"
+
+      - name: Run build
+        shell: bash
+        run: |
+          cmake --build --preset "$CMAKE_PRESET" --config "$BUILD_TYPE"
+
+      - name: Get short version
+        id: short-version
+        shell: bash
+        run: |
+          echo "version=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Package (Windows)
+        uses: ./.github/actions/package/windows
+        with:
+          version: ${{ steps.short-version.outputs.version }}
+          build-type: ${{ steps.setup-dependencies.outputs.build-type }}
+          artifact-name: Windows-MSVC

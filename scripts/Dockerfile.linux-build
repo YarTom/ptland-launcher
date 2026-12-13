@@ -1,0 +1,22 @@
+FROM fedora:44
+
+RUN dnf -y --disablerepo=fedora-cisco-openh264 install \
+    cmake \
+    ninja-build \
+    gcc-c++ \
+    git \
+    pkgconf-pkg-config \
+    extra-cmake-modules \
+    qt6-qtbase-devel \
+    qt6-qt5compat-devel \
+    qt6-qtnetworkauth-devel \
+    qt6-qtsvg-devel \
+    qt6-qttools-devel \
+    cmark-devel \
+    tomlplusplus-devel \
+    quazip-qt6-devel \
+    libarchive-devel \
+    zlib-devel \
+    qrencode-devel \
+    java-latest-openjdk-devel \
+    && dnf clean all
