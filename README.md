@@ -30,6 +30,6 @@
 
 ## Сборка под Windows
 
-В `launcher-src/.github/workflows/ptland-windows.yml` лежит workflow для GitHub Actions (MSVC + Qt6 + vcpkg). Чтобы он подхватывался на GitHub, его нужно перенести в `.github/workflows/` в корне репозитория (или пушить `launcher-src/` отдельным корнем).
+Сборка настроена в `.github/workflows/build-windows.yml` (Windows x64, MSVC + Qt6 + vcpkg) и запускается автоматически при пуше в `main`/`master` или вручную во вкладке Actions (`workflow_dispatch`).
 
-Адрес манифеста задаётся через переменную репозитория `PTLAND_MANIFEST_URL` (Settings → Secrets and variables → Actions → Variables) либо вручную при запуске через `workflow_dispatch`.
+Адрес манифеста задаётся через переменную репозитория `PTLAND_MANIFEST_URL` (Settings → Secrets and variables → Actions → Variables) либо вводится при ручном запуске. Готовые архивы (`PTLand-Launcher-Windows-x64` и `PTLand-Launcher-Windows-x64-Portable`) появляются в Artifacts.
