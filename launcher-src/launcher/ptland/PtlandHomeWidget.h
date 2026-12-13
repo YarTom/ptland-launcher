@@ -28,7 +28,6 @@ class PtlandHomeWidget : public QWidget {
     void onCheckUpdatesClicked();
     void onAddOfflineClicked();
     void onAddMicrosoftClicked();
-    void onSkinClicked();
     void onAccountChanged(int index);
     void onSettingsClicked();
     void onOpenFolderClicked();
@@ -46,7 +45,6 @@ class PtlandHomeWidget : public QWidget {
     QComboBox* m_accountCombo = nullptr;
     QPushButton* m_addOfflineBtn = nullptr;
     QPushButton* m_addMsaBtn = nullptr;
-    QPushButton* m_skinBtn = nullptr;
 
     QCheckBox* m_autoConnectCheck = nullptr;
     QPushButton* m_playBtn = nullptr;

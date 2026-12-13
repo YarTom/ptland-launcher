@@ -7,27 +7,17 @@
 #include <QDesktopServices>
 #include <QDialog>
 #include <QDialogButtonBox>
-#include <QFile>
-#include <QFileDialog>
 #include <QFormLayout>
 #include <QFrame>
 #include <QHBoxLayout>
-#include <QImage>
 #include <QInputDialog>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
-#include <QNetworkAccessManager>
-#include <QNetworkReply>
-#include <QNetworkRequest>
-#include <QPixmap>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QUrl>
-#include <QUrlQuery>
 #include <QVBoxLayout>
 
 #include "Application.h"
@@ -91,13 +81,10 @@ PtlandHomeWidget::PtlandHomeWidget(QWidget* parent) : QWidget(parent)
     m_addOfflineBtn->setMinimumHeight(34);
     m_addMsaBtn = new QPushButton(tr("+ Microsoft"), accountFrame);
     m_addMsaBtn->setMinimumHeight(34);
-    m_skinBtn = new QPushButton(tr("Скин"), accountFrame);
-    m_skinBtn->setMinimumHeight(34);
 
     accountRow->addWidget(m_accountCombo, 1);
     accountRow->addWidget(m_addOfflineBtn);
     accountRow->addWidget(m_addMsaBtn);
-    accountRow->addWidget(m_skinBtn);
     accountLayout->addLayout(accountRow);
     rootLayout->addWidget(accountFrame);
 
@@ -147,7 +134,6 @@ PtlandHomeWidget::PtlandHomeWidget(QWidget* parent) : QWidget(parent)
     connect(m_checkUpdatesBtn, &QPushButton::clicked, this, &PtlandHomeWidget::onCheckUpdatesClicked);
     connect(m_addOfflineBtn, &QPushButton::clicked, this, &PtlandHomeWidget::onAddOfflineClicked);
     connect(m_addMsaBtn, &QPushButton::clicked, this, &PtlandHomeWidget::onAddMicrosoftClicked);
-    connect(m_skinBtn, &QPushButton::clicked, this, &PtlandHomeWidget::onSkinClicked);
     connect(m_accountCombo, &QComboBox::currentIndexChanged, this, &PtlandHomeWidget::onAccountChanged);
     connect(m_settingsBtn, &QPushButton::clicked, this, &PtlandHomeWidget::onSettingsClicked);
     connect(m_openFolderBtn, &QPushButton::clicked, this, &PtlandHomeWidget::onOpenFolderClicked);
@@ -388,191 +374,6 @@ void PtlandHomeWidget::setBusy(bool busy)
     m_accountCombo->setEnabled(!busy);
     m_addOfflineBtn->setEnabled(!busy);
     m_addMsaBtn->setEnabled(!busy);
-    m_skinBtn->setEnabled(!busy);
-}
-
-void PtlandHomeWidget::onSkinClicked()
-{
-    const auto account = APPLICATION->accounts()->defaultAccount();
-    if (!account || account->profileName().isEmpty()) {
-        QMessageBox::information(this, tr("Скин"), tr("Сначала выберите или добавьте аккаунт."));
-        return;
-    }
-
-    const QString username = account->profileName();
-    QString manifestUrl = APPLICATION->settings()->get(QStringLiteral("PtlandManifestUrl")).toString().trimmed();
-    if (manifestUrl.isEmpty()) {
-        manifestUrl = BuildConfig.PTLAND_MANIFEST_URL;
-    }
-
-    QUrl skinBaseUrl(manifestUrl);
-    skinBaseUrl.setPath(QStringLiteral("/skins/"));
-    skinBaseUrl.setQuery(QString());
-    skinBaseUrl.setFragment(QString());
-
-    QDialog dlg(this);
-    dlg.setWindowTitle(tr("Скин игрока: %1").arg(username));
-    dlg.setMinimumWidth(380);
-
-    auto* layout = new QVBoxLayout(&dlg);
-    layout->setSpacing(12);
-
-    auto* previewLabel = new QLabel(tr("Нет превью"), &dlg);
-    previewLabel->setFixedSize(96, 96);
-    previewLabel->setAlignment(Qt::AlignCenter);
-    previewLabel->setFrameShape(QFrame::StyledPanel);
-    layout->addWidget(previewLabel, 0, Qt::AlignHCenter);
-
-    auto* statusLbl = new QLabel(tr("Загрузка текущего скина..."), &dlg);
-    statusLbl->setAlignment(Qt::AlignCenter);
-    layout->addWidget(statusLbl);
-
-    auto* form = new QFormLayout();
-    auto* modelCombo = new QComboBox(&dlg);
-    modelCombo->addItem(tr("Классический (Steve)"), QStringLiteral("default"));
-    modelCombo->addItem(tr("Тонкий (Alex)"), QStringLiteral("slim"));
-    form->addRow(tr("Модель рук:"), modelCombo);
-    layout->addLayout(form);
-
-    QByteArray selectedPngData;
-    auto updatePreview = [previewLabel](const QByteArray& pngBytes) {
-        QImage img;
-        if (!img.loadFromData(pngBytes, "PNG")) {
-            return false;
-        }
-        if (img.width() >= 16 && img.height() >= 16) {
-            QImage face = img.copy(8, 8, 8, 8);
-            previewLabel->setPixmap(QPixmap::fromImage(face.scaled(96, 96, Qt::KeepAspectRatio, Qt::FastTransformation)));
-        }
-        return true;
-    };
-
-    // Fetch existing skin from server if present
-    {
-        QUrl profileUrl = skinBaseUrl;
-        profileUrl.setPath(QStringLiteral("/skins/%1.json").arg(username));
-        auto* reply = APPLICATION->network()->get(QNetworkRequest(profileUrl));
-        connect(reply, &QNetworkReply::finished, &dlg, [reply, &dlg, skinBaseUrl, statusLbl, modelCombo, updatePreview]() {
-            reply->deleteLater();
-            if (reply->error() != QNetworkReply::NoError) {
-                statusLbl->setText(tr("Кастомный скин на сервере не установлен"));
-                return;
-            }
-            const auto doc = QJsonDocument::fromJson(reply->readAll());
-            const auto skinsObj = doc.object().value(QStringLiteral("skins")).toObject();
-            QString texHash = skinsObj.value(QStringLiteral("slim")).toString();
-            if (!texHash.isEmpty()) {
-                modelCombo->setCurrentIndex(1);
-            } else {
-                texHash = skinsObj.value(QStringLiteral("default")).toString();
-                modelCombo->setCurrentIndex(0);
-            }
-            if (texHash.isEmpty()) {
-                statusLbl->setText(tr("Кастомный скин не найден"));
-                return;
-            }
-            QUrl texUrl = skinBaseUrl;
-            texUrl.setPath(QStringLiteral("/skins/textures/%1").arg(texHash));
-            auto* texReply = APPLICATION->network()->get(QNetworkRequest(texUrl));
-            connect(texReply, &QNetworkReply::finished, &dlg, [texReply, statusLbl, updatePreview]() {
-                texReply->deleteLater();
-                if (texReply->error() == QNetworkReply::NoError && updatePreview(texReply->readAll())) {
-                    statusLbl->setText(tr("Текущий скин на сервере"));
-                }
-            });
-        });
-    }
-
-    auto* btnRow = new QHBoxLayout();
-    auto* chooseBtn = new QPushButton(tr("Выбрать PNG..."), &dlg);
-    auto* uploadBtn = new QPushButton(tr("Загрузить на сервер"), &dlg);
-    auto* resetBtn = new QPushButton(tr("Сбросить"), &dlg);
-    uploadBtn->setEnabled(false);
-
-    btnRow->addWidget(chooseBtn);
-    btnRow->addWidget(uploadBtn);
-    btnRow->addWidget(resetBtn);
-    layout->addLayout(btnRow);
-
-    connect(chooseBtn, &QPushButton::clicked, &dlg, [&dlg, &selectedPngData, uploadBtn, statusLbl, updatePreview]() {
-        const QString filePath = QFileDialog::getOpenFileName(&dlg, tr("Выберите PNG-файл скина"), QString(), tr("PNG Images (*.png)"));
-        if (filePath.isEmpty()) {
-            return;
-        }
-        QFile f(filePath);
-        if (!f.open(QIODevice::ReadOnly)) {
-            QMessageBox::warning(&dlg, tr("Ошибка"), tr("Не удалось открыть файл."));
-            return;
-        }
-        const QByteArray data = f.readAll();
-        if (data.isEmpty() || data.size() > 256 * 1024) {
-            QMessageBox::warning(&dlg, tr("Ошибка"), tr("Файл скина должен быть не больше 256 КБ."));
-            return;
-        }
-        if (!updatePreview(data)) {
-            QMessageBox::warning(&dlg, tr("Ошибка"), tr("Файл не является корректным PNG-изображением."));
-            return;
-        }
-        selectedPngData = data;
-        uploadBtn->setEnabled(true);
-        statusLbl->setText(tr("Выбран новый скин (%1 КБ)").arg((data.size() + 1023) / 1024));
-    });
-
-    connect(uploadBtn, &QPushButton::clicked, &dlg, [&dlg, &selectedPngData, skinBaseUrl, username, modelCombo, uploadBtn, statusLbl]() {
-        if (selectedPngData.isEmpty()) {
-            return;
-        }
-        uploadBtn->setEnabled(false);
-        statusLbl->setText(tr("Загрузка на сервер..."));
-
-        QUrl uploadUrl = skinBaseUrl;
-        uploadUrl.setPath(QStringLiteral("/skins/upload"));
-        QUrlQuery q;
-        q.addQueryItem(QStringLiteral("username"), username);
-        q.addQueryItem(QStringLiteral("model"), modelCombo->currentData().toString());
-        uploadUrl.setQuery(q);
-
-        QNetworkRequest req(uploadUrl);
-        req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("image/png"));
-        auto* reply = APPLICATION->network()->post(req, selectedPngData);
-        connect(reply, &QNetworkReply::finished, &dlg, [reply, &dlg, uploadBtn, statusLbl]() {
-            reply->deleteLater();
-            uploadBtn->setEnabled(true);
-            if (reply->error() != QNetworkReply::NoError) {
-                const QString err = reply->errorString();
-                statusLbl->setText(tr("Ошибка загрузки: %1").arg(err));
-                QMessageBox::warning(&dlg, tr("Ошибка"), tr("Не удалось загрузить скин:\n%1").arg(err));
-                return;
-            }
-            statusLbl->setText(tr("Скин успешно загружен на сервер!"));
-        });
-    });
-
-    connect(resetBtn, &QPushButton::clicked, &dlg, [&dlg, skinBaseUrl, username, previewLabel, statusLbl]() {
-        QUrl delUrl = skinBaseUrl;
-        delUrl.setPath(QStringLiteral("/skins/skin"));
-        QUrlQuery q;
-        q.addQueryItem(QStringLiteral("username"), username);
-        delUrl.setQuery(q);
-
-        auto* reply = APPLICATION->network()->deleteResource(QNetworkRequest(delUrl));
-        connect(reply, &QNetworkReply::finished, &dlg, [reply, previewLabel, statusLbl]() {
-            reply->deleteLater();
-            if (reply->error() == QNetworkReply::NoError) {
-                previewLabel->setPixmap(QPixmap());
-                previewLabel->setText(tr("Нет превью"));
-                statusLbl->setText(tr("Кастомный скин сброшен"));
-            } else {
-                statusLbl->setText(tr("Ошибка сброса: %1").arg(reply->errorString()));
-            }
-        });
-    });
-
-    auto* closeBox = new QDialogButtonBox(QDialogButtonBox::Close, &dlg);
-    connect(closeBox, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
-    layout->addWidget(closeBox);
-
-    dlg.exec();
 }
 
 void PtlandHomeWidget::onSettingsClicked()
