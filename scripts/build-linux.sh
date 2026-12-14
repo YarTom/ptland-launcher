@@ -5,7 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC_DIR="${ROOT_DIR}/launcher-src"
 OUT_DIR="${ROOT_DIR}/dist/linux"
 BUILD_IMAGE="ptland-launcher-fedora-builder:44"
-MANIFEST_URL="${1:-${PTLAND_MANIFEST_URL:-http://localhost:8080/modpack/manifest.json}}"
+MANIFEST_URL="${1:-${PTLAND_MANIFEST_URL:-http://ptland.ru/modpack/manifest.json}}"
 
 if ! docker image inspect "${BUILD_IMAGE}" >/dev/null 2>&1; then
   echo "[build-linux] Building Docker builder image (${BUILD_IMAGE})..."

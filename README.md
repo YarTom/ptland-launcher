@@ -16,7 +16,7 @@
 
 ## Сборка под Linux
 
-Для сборки нужен Docker. По умолчанию используется `http://localhost:8080/modpack/manifest.json`, свой URL можно передать первым аргументом или через `PTLAND_MANIFEST_URL`:
+Для сборки нужен Docker. По умолчанию используется `http://ptland.ru/modpack/manifest.json`, свой URL можно передать первым аргументом или через `PTLAND_MANIFEST_URL`:
 
 ```bash
 ./scripts/build-linux.sh https://example.com/modpack/manifest.json
